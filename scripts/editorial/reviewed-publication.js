@@ -2,6 +2,8 @@
 const { createHash } = require('node:crypto');
 const { validateDraft, publicArticle } = require('../../lambda/editorial/content');
 const { isTestArticle } = require('../../lambda/article-visibility');
+const fingerprintOf = (content, seo) => createHash('sha256').update(JSON.stringify({ content,
+  seo: { es: { description: seo?.es?.description }, en: { description: seo?.en?.description } } })).digest('hex');
 
 function preparePublication(input, existing, now = new Date()) {
   if (isTestArticle(input) || (existing && isTestArticle(existing))) throw new Error('Test articles remain private.');
@@ -16,9 +18,8 @@ function preparePublication(input, existing, now = new Date()) {
       throw new Error('Both languages need a plain-text SEO description of 50–200 characters.');
     }
   }
-  const fingerprint = createHash('sha256').update(JSON.stringify({ content, seo: input.seo })).digest('hex');
-  const currentFingerprint = existing?.status === 'published' && createHash('sha256')
-    .update(JSON.stringify({ content: validateDraft(existing, true), seo: existing.seo })).digest('hex');
+  const fingerprint = fingerprintOf(content, input.seo);
+  const currentFingerprint = existing?.status === 'published' && fingerprintOf(validateDraft(existing, true), existing.seo);
   if (existing?.status === 'published' && existing.reviewedFingerprint === fingerprint && currentFingerprint === fingerprint) {
     return { unchanged: true, draft: existing };
   }

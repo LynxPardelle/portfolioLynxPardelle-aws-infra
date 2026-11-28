@@ -37,3 +37,8 @@ test('does not mistake a later editor change for an identical retry', () => {
 test('does not revive rejected or withdrawn articles through the scheduled workflow', () => {
   assert.throws(() => preparePublication(input(), { ...existing, status: 'withdrawn' }), /withdrawn|rejected/i);
 });
+test('DynamoDB map ordering does not turn an identical retry into a conflict', () => {
+  const first = preparePublication(input(), existing);
+  const readBack = { ...first.draft, seo: { en: first.draft.seo.en, es: first.draft.seo.es } };
+  assert.equal(preparePublication(input(), readBack).unchanged, true);
+});
