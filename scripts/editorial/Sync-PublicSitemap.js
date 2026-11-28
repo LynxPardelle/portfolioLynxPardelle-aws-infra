@@ -44,9 +44,9 @@ async function main() {
     const target = `s3://lynx-portfolio/${bundle.replace('/server/ssr-handler.zip', '/browser/sitemap.xml')}`;
     aws(['s3', 'cp', target, resolve(folder, `before-${Date.now()}.xml`)]);
     aws(['s3', 'cp', file, target, '--content-type', 'application/xml; charset=utf-8', '--cache-control', 'public,max-age=300']);
-    const distribution = JSON.parse(aws(['cloudfront', 'list-distributions', '--output', 'json'])).DistributionList.Items.find(item => item.Aliases.Items?.includes('lynxpardelle.com'));
-    if (!distribution) throw new Error('Production distribution not found.');
-    aws(['cloudfront', 'create-invalidation', '--distribution-id', distribution.Id, '--paths', '/sitemap.xml']);
+    const distribution = aws(['cloudfront', 'list-distributions', '--query', "DistributionList.Items[?Aliases.Items && contains(Aliases.Items, 'lynxpardelle.com')].Id | [0]", '--output', 'text']);
+    if (!/^E[A-Z0-9]+$/.test(distribution)) throw new Error('Production distribution not found.');
+    aws(['cloudfront', 'create-invalidation', '--distribution-id', distribution, '--paths', '/sitemap.xml']);
   }
   console.log(`${publish ? 'Published' : 'Generated'} sitemap: ${articles.length} articles, ${file}`);
 }
