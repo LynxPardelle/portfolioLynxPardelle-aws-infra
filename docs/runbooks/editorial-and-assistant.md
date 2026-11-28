@@ -28,6 +28,26 @@ El borrador JSON contiene `slug`, `category`, `eventDate`, `sources`, `es` y `en
 
 La opción de publicación automática aparece después de seis aprobaciones consecutivas. El publicador aplica un máximo de tres artículos de origen Desktop por semana y solo considera artículos con fecha del hecho en los últimos siete días. Las revisiones manuales pueden guardarse y publicarse desde el editor.
 
+## Publicación revisada y SEO (autorización del 28 de noviembre de 2026)
+
+El propietario cambió el objetivo de la automatización: crear y publicar artículos bilingües que ayuden a recibir oportunidades de Cloud/AWS y desarrollo Full Stack con Angular, Node.js y Python. La revisión editorial ocurre en la misma ejecución y ya está autorizada la publicación posterior. Esta sección sustituye la restricción anterior de entregar únicamente borradores. No habilitar el publicador legado sin revisión ni modificar su política de seis aprobaciones.
+
+Se mantiene un máximo de un artículo por ejecución y tres nuevas publicaciones revisadas por semana. Priorizar guías prácticas, decisiones de arquitectura y casos de uso; las noticias requieren un hecho de los últimos siete días. El contenido evergreen usa documentación vigente y conserva las fechas de los hechos. Dos fuentes primarias distintas, atribución de casos de terceros y separación entre evidencia e interpretación siguen siendo obligatorias. No inventar experiencia del autor ni resultados.
+
+La credencial de `Send-Draft.ps1` solo permite ingesta. Para publicar contenido revisado se usa la identidad IAM administrativa local ya autorizada; el script no obtiene ni falsifica una sesión Cognito. Mantiene el origen, slug y huella de ingesta, comprueba la revisión esperada, escribe borrador y artículo en una transacción y conserva el estado anterior en un registro `REVIEW#`. Un reintento idéntico no vuelve a publicar.
+
+El JSON revisado añade al contrato existente `expectedVersion` (versión actual, o 0 para uno nuevo), `seo.es.description`, `seo.en.description` (texto de 50 a 200 caracteres), y `review` con `passed`, `intent` y `checkedAt`. Guardarlo separado de los originales de `.editorial-outbox/sent`.
+
+```powershell
+node --use-system-ca portfolioLynxPardelle-aws-infra/scripts/editorial/Publish-ReviewedArticle.js --environment prod --path <JSON-revisado>
+node --use-system-ca portfolioLynxPardelle-aws-infra/scripts/editorial/Publish-ReviewedArticle.js --environment prod --path <JSON-revisado> --publish
+node --use-system-ca portfolioLynxPardelle-aws-infra/scripts/editorial/Sync-PublicSitemap.js --publish
+```
+
+El primer comando valida sin escribir; el segundo publica. La excepción `--backfill-2026-11-28` cubre exclusivamente los ocho borradores pendientes que el propietario pidió publicar en esa fecha y no se usa en ejecuciones recurrentes. Las muestras `test`/`prueba` permanecen privadas.
+
+Antes de publicar, revisar intención de búsqueda, respuesta inicial, contenido útil, fuentes, descripciones en ambos idiomas y enlaces contextuales al CV y proyectos. Después comprobar HTTP 200, contenido en HTML SSR y DOM hidratado, título y descripción específicos, canonical propio, hreflang, robots indexable, autor y fechas visibles, y `BlogPosting` coherente. Regenerar el sitemap público con ambas versiones de cada artículo y verificar la aparición en el blog y la API. El sitemap es un archivo generado que se refresca dentro del prefijo estático activo; el script descubre ese prefijo desde SSM, conserva una copia previa y solicita invalidación de CloudFront. Una publicación parcial debe repararse antes de generar otro artículo. Accesibilidad pública y marcado correcto no demuestran indexación, posicionamiento ni citas en motores generativos.
+
 ## Beta y apertura pública
 
 1. Desplegar con `ASSISTANT_ENABLED=1` y crear un valor aleatorio de 32 bytes en el parámetro `SecureString` `/portfolio/<entorno>/assistant/ip-salt`. Mantenerlo fuera de Git. Actualizar `/portfolio/<entorno>/assistant/status` a `beta` y probar desde el editor autenticado. El valor inicial es `paused`.
