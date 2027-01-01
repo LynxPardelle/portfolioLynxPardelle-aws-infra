@@ -2,6 +2,8 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { existsSync } = require("node:fs");
+const path = require("node:path");
 const cdk = require("aws-cdk-lib");
 const { Match, Template } = require("aws-cdk-lib/assertions");
 
@@ -220,6 +222,22 @@ test("prod ApiStack maps the public API to api.lynxpardelle.com", () => {
     Name: "api.lynxpardelle.com.",
     Type: "AAAA",
   });
+});
+
+test("production assistant keeps quotas and indexing without the optional budget metric or alarm", {
+  skip: !existsSync(path.resolve(__dirname, "../.assistant-build/strands/__init__.py")) && "Run python scripts/package-assistant.py first",
+}, () => {
+  const app = new cdk.App({ context: { "aws:cdk:disable-asset-staging": true } });
+  const environment = { ...testEnvironment, name: "prod", assistantEnabled: true, removalPolicy: "retain" };
+  const env = { account: environment.account, region: environment.region };
+  const dataStack = new DataStack(app, "AssistantData", { env, environment });
+  const api = new ApiStack(app, "AssistantApi", { env, environment, tables: dataStack.tables });
+  const template = Template.fromStack(api);
+  template.hasResourceProperties("AWS::DynamoDB::Table", { TableName: "portfolio-prod-assistant-quotas" });
+  template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "portfolio-prod-assistant-query", ReservedConcurrentExecutions: 3 });
+  template.hasResourceProperties("AWS::Events::Rule", { ScheduleExpression: "rate(30 minutes)" });
+  template.resourceCountIs("AWS::Logs::MetricFilter", 0);
+  template.resourceCountIs("AWS::CloudWatch::Alarm", 0);
 });
 
 test("FrontendStack publishes Angular SSR artifact contract without hosting resources", () => {

@@ -57,4 +57,4 @@ Antes de publicar, revisar intención de búsqueda, respuesta inicial, contenido
 
 ## Control de costos
 
-Mantener la distribución en CloudFront Free. CloudWatch registra una alarma a USD 5 estimados y la aplicación reserva capacidad con un límite de USD 8 estimados y 900 consultas mensuales. El modelo en uso es Amazon Nova Micro porque la cuenta no tiene acceso a Claude Haiku 5.5. Las cifras de referencia son USD 1.11 a 3.26 incrementales al mes para editor y asistente a ese volumen, antes de impuestos.
+Mantener la distribución en CloudFront Free. A partir de USD 5 estimados la aplicación escribe `portfolio_assistant_budget_alert` en su grupo de logs de siete días. Su consulta es manual. Se retiran el filtro de métrica y la alarma asociados. La aplicación mantiene la reserva atómica de capacidad con límites de USD 8 estimados y 900 consultas mensuales. El modelo en uso es Amazon Nova Micro porque la cuenta no tiene acceso a Claude Haiku 5.5. Las cifras de referencia son USD 1.11 a 3.26 incrementales al mes para editor y asistente a ese volumen, antes de impuestos.
