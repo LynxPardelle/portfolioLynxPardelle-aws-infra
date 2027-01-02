@@ -5,6 +5,17 @@ on:
   push:
     branches:
       - prod
+    paths-ignore:
+      - '.github/workflows/cdk-validate.yml'
+      - '.github/workflows/deploy-dev.yml'
+      - '.github/workflows/deploy-tst.yml'
+      - '.github/workflows/deploy-prod.yml'
+      - '.github/workflows/edge-live.yml'
+      - 'scripts/edge_live.py'
+      - 'scripts/verify-edge.cjs'
+      - 'test/test_edge_live.py'
+      - 'test/edge-policy.test.js'
+      - 'docs/edge-safety.md'
 
 permissions:
   contents: read
@@ -30,9 +41,13 @@ jobs:
           second_parent="$(git rev-list --parents -n 1 HEAD | awk '{print $3}')"
           git merge-base --is-ancestor "$second_parent" origin/tst
 
+  edge-before:
+    needs: guard
+    uses: ./.github/workflows/edge-live.yml
+
   deploy:
     runs-on: ubuntu-latest
-    needs: guard
+    needs: edge-before
     environment: prod
     steps:
       - uses: actions/checkout@v7.0.0
@@ -52,7 +67,14 @@ jobs:
       - run: PYTHONPATH=lambda/assistant python -m unittest discover -s test -p test_assistant.py
       - run: python scripts/package-assistant.py
       - run: npm test
-      - run: npm run validate
+      - name: Synthesize and verify the deployment assembly
+        env:
+          FRONTEND_PROD_RELEASE_ID: ${{ vars.FRONTEND_RELEASE_ID }}
+          ASSISTANT_EDGE: ${{ vars.ASSISTANT_EDGE || '0' }}
+          ASSISTANT_ENABLED: ${{ vars.ASSISTANT_ENABLED || '0' }}
+        run: |
+          npm run validate
+          node scripts/verify-edge.cjs --require-edge
 
       - name: Validate AWS environment variables
         env:
@@ -78,8 +100,9 @@ jobs:
         run: aws sts get-caller-identity
 
       - name: Deploy prod stacks
-        env:
-          FRONTEND_PROD_RELEASE_ID: ${{ vars.FRONTEND_RELEASE_ID }}
-          ASSISTANT_EDGE: ${{ vars.ASSISTANT_EDGE || '0' }}
-          ASSISTANT_ENABLED: ${{ vars.ASSISTANT_ENABLED || '0' }}
-        run: npx cdk deploy "PortfolioProd/*" --require-approval never
+        run: npx cdk deploy --app cdk.out "PortfolioProd/*" --require-approval never
+
+  edge-after:
+    needs: deploy
+    if: ${{ always() && (needs.deploy.result == 'success' || needs.deploy.result == 'failure') }}
+    uses: ./.github/workflows/edge-live.yml

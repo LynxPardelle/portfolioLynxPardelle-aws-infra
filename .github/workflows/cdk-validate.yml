@@ -6,11 +6,15 @@ on:
       - dev
       - tst
       - prod
+      - codex/reviewed-editorial-publication
+      - work/portfolio-modernization
   push:
     branches:
       - dev
       - tst
       - prod
+      - codex/reviewed-editorial-publication
+      - work/portfolio-modernization
 
 permissions:
   contents: read
@@ -39,3 +43,7 @@ jobs:
         env:
           ASSISTANT_ENABLED: '1'
           ASSISTANT_EDGE: '1'
+      - name: Test the live verifier offline
+        run: python3 -B -m unittest discover -s test -p test_edge_live.py
+      - name: Enforce the FREE plan and WAF policy on all synthesized stacks
+        run: node scripts/verify-edge.cjs --require-edge
