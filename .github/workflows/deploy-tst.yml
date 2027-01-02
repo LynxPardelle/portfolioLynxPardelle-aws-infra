@@ -65,6 +65,8 @@ jobs:
 
       - run: npm ci
       - run: PYTHONPATH=lambda/assistant python -m unittest discover -s test -p test_assistant.py
+      # Use the packager's uv path for manylinux2014 wheels in the existing lock.
+      - run: python -m pip install --disable-pip-version-check uv==0.14.0
       - run: python scripts/package-assistant.py
       - run: npm test
       - name: Synthesize and verify the deployment assembly
