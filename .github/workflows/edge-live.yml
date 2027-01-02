@@ -1,0 +1,50 @@
+name: Verify FREE edge in AWS
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 13 * * *'
+  push:
+    branches: [dev, tst, prod, codex/reviewed-editorial-publication, work/portfolio-modernization]
+    paths:
+      - '.github/workflows/edge-live.yml'
+      - '.github/workflows/cdk-validate.yml'
+      - '.github/workflows/deploy-*.yml'
+      - 'scripts/edge_live.py'
+      - 'scripts/verify-edge.cjs'
+      - 'test/test_edge_live.py'
+      - 'test/edge-policy.test.js'
+      - 'docs/edge-safety.md'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify:
+    name: Check active CloudFront Free and WAF
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install AWS SDK
+        run: python -m pip install --disable-pip-version-check boto3==1.43.127
+      - name: Require the dedicated read-only role
+        env:
+          ROLE: ${{ vars.PORTFOLIO_EDGE_AUDIT_ROLE_ARN }}
+        run: test -n "$ROLE"
+      - uses: aws-actions/configure-aws-credentials@v6.1.1
+        with:
+          role-to-assume: ${{ vars.PORTFOLIO_EDGE_AUDIT_ROLE_ARN }}
+          role-session-name: verify-free-edge-${{ github.run_id }}
+          role-duration-seconds: 900
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: Check the live subscription, distribution and all enabled WAF regions
+        run: python -B scripts/edge_live.py
